@@ -35,9 +35,12 @@ case "${1:-}" in
 	path /_owner/setup/$token
 }
 handle @owner_link {
-	header Cache-Control no-store
-	header Set-Cookie "sparky_owner=$token; Path=/api/auth/sign-up/; Max-Age=900; Secure; HttpOnly; SameSite=Strict"
-	redir /login 303
+	route {
+		header Cache-Control no-store
+		header Content-Type "text/html; charset=utf-8"
+		header Set-Cookie "sparky_owner=$token; Path=/api/auth/sign-up/; Max-Age=900; Secure; HttpOnly; SameSite=Strict"
+		respond "<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>SparkyFitness owner setup</title><main><h1>SparkyFitness owner setup</h1><p>Continue to SparkyFitness and choose Sign Up within 15 minutes.</p><p><a href='/login'>Continue to SparkyFitness</a></p></main></html>" 200
+	}
 }
 @owner_signup {
 	method POST

@@ -33,8 +33,8 @@ is already trusted by iOS. Applications use SparkyFitness authentication.
 
 The first signup becomes administrator. Normal public signup is blocked at the
 edge. For first-time owner setup, use `bash deploy/raspberry-pi/enroll open`
-on the Pi. Open the link printed by the command in a web browser and choose
-**Sign Up** within 15 minutes. Once enrolled, run
+on the Pi. Open the link in a web browser, click **Continue to SparkyFitness**,
+and choose **Sign Up** within 15 minutes. Once enrolled, run
 `bash deploy/raspberry-pi/enroll close` to revoke the link and disable
 registration in the application. Keep the enrollment link private.
 
