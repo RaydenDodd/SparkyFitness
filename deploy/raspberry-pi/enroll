@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+
+env_file="${XDG_CONFIG_HOME:-$HOME/.config}/sparkyfitness/production.env"
+config=/etc/caddy/Caddyfile
+enrollment=/etc/caddy/sparkyfitness/enrollment/owner.caddy
+public_url=https://sparky.raydenfinance.duckdns.org
+
+set_signup() {
+  temp="$(mktemp "${env_file}.XXXXXX")"
+  sed '/^SPARKY_FITNESS_DISABLE_SIGNUP=/d' "$env_file" > "$temp"
+  printf 'SPARKY_FITNESS_DISABLE_SIGNUP=%s\n' "$1" >> "$temp"
+  mv -T "$temp" "$env_file"
+  bash ./sparky deploy
+}
+
+reload_proxy() {
+  sudo -u caddy caddy validate --adapter caddyfile --config "$config"
+  sudo systemctl reload caddy
+}
+
+case "${1:-}" in
+  open)
+    users="$(docker exec sparkyfitness-db sh -ec \
+      'psql -XAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select count(*) from public.\"user\""')"
+    [ "$users" = 0 ] || { echo "This instance already has an account." >&2; exit 1; }
+    token="$(openssl rand -hex 32)"
+    temp="$(mktemp)"
+    trap 'rm -f -- "$temp"' EXIT
+    cat > "$temp" <<CADDY
+@owner_link {
+	method GET
+	path /_owner/setup/$token
+}
+handle @owner_link {
+	header Cache-Control no-store
+	header Set-Cookie "sparky_owner=$token; Path=/api/auth/sign-up/; Max-Age=900; Secure; HttpOnly; SameSite=Strict"
+	redir /login 303
+}
+@owner_signup {
+	method POST
+	path /api/auth/sign-up/email
+	header_regexp Cookie "(^|; *)sparky_owner=$token(;|$)"
+}
+handle @owner_signup {
+	reverse_proxy 127.0.0.1:13004
+}
+CADDY
+    sudo install -m 0640 -o root -g caddy "$temp" "$enrollment"
+    reload_proxy >&2
+    set_signup false >&2
+    printf '%s/_owner/setup/%s\n' "$public_url" "$token"
+    ;;
+  close)
+    sudo install -m 0640 -o root -g caddy /dev/null "$enrollment"
+    reload_proxy
+    set_signup true
+    ;;
+  *)
+    echo "Usage: enroll {open|close}" >&2
+    exit 2
+    ;;
+esac

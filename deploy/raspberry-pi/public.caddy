@@ -1,0 +1,15 @@
+sparky.raydenfinance.duckdns.org {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	route {
+		import /etc/caddy/sparkyfitness/enrollment/*.caddy
+
+		# Owner enrollment, when installed, handles the exact permitted POST above.
+		respond /api/auth/sign-up* "Registration is restricted." 403
+		reverse_proxy 127.0.0.1:13004
+	}
+}
