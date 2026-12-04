@@ -4,8 +4,8 @@ Production tracks stable releases on fork `main`. Build and test changes on
 `dev`. See the [upstream Docker Compose guide](https://codewithcj.github.io/SparkyFitness/install/docker-compose).
 The overlay pins ARM64 image manifests, stores data in named volumes, and
 publishes the frontend on loopback. The existing system Caddy serves
-`https://sparky.raydenfinance.duckdns.org` on port 443 with a public CA.
-DuckDNS resolves this subdomain to the same address as the finance hostname.
+`https://sparky.fournetwork.duckdns.org` on port 443 with a public CA.
+DuckDNS resolves this subdomain to the same address as `fournetwork.duckdns.org`.
 
 ## Deploy and connect
 
@@ -27,7 +27,7 @@ sudo systemctl reload caddy
 ```
 
 Install the [iOS app](https://apps.apple.com/us/app/sparkyfitness/id6757314392),
-enter `https://sparky.raydenfinance.duckdns.org`, and sign in. Then allow the
+enter `https://sparky.fournetwork.duckdns.org`, and sign in. Then allow the
 desired Apple Health categories under **Health Sync**. The public certificate
 is already trusted by iOS. Applications use SparkyFitness authentication.
 
@@ -42,7 +42,7 @@ Nutrition tracking lives in the diary. Barcode lookup can use Open Food Facts.
 Configure a vision-capable model for food photos in AI settings. Admins can
 set up a reachable local Ollama provider or configure a cloud provider with
 their own credentials. Leave private AI URLs disabled for non-admin users.
-For MCP, point the client to `https://sparky.raydenfinance.duckdns.org/mcp`
+For MCP, point the client to `https://sparky.fournetwork.duckdns.org/mcp`
 and use a scoped SparkyFitness API key.
 
 ## Updates and customization

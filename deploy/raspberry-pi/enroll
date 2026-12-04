@@ -6,7 +6,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 env_file="${XDG_CONFIG_HOME:-$HOME/.config}/sparkyfitness/production.env"
 config=/etc/caddy/Caddyfile
 enrollment=/etc/caddy/sparkyfitness/enrollment/owner.caddy
-public_url=https://sparky.raydenfinance.duckdns.org
+public_url=https://sparky.fournetwork.duckdns.org
 
 set_signup() {
   temp="$(mktemp "${env_file}.XXXXXX")"

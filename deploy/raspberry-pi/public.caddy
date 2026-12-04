@@ -1,4 +1,4 @@
-sparky.raydenfinance.duckdns.org {
+sparky.fournetwork.duckdns.org {
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		Referrer-Policy no-referrer

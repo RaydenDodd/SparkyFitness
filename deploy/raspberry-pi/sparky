@@ -56,7 +56,7 @@ case "${1:-}" in
         echo "SPARKY_FITNESS_APP_DB_PASSWORD=$(openssl rand -hex 32)"
         echo "SPARKY_FITNESS_API_ENCRYPTION_KEY=$(openssl rand -hex 32)"
         echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)"
-        echo "SPARKY_FITNESS_FRONTEND_URL=https://sparky.raydenfinance.duckdns.org"
+        echo "SPARKY_FITNESS_FRONTEND_URL=https://sparky.fournetwork.duckdns.org"
         echo "SPARKY_FITNESS_TRUSTED_PROXY_HOPS=2"
         echo "SPARKY_FITNESS_DISABLE_SIGNUP=true"
         echo "SPARKY_FITNESS_LOG_LEVEL=WARN"
