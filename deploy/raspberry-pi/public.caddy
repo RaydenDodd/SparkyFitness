@@ -7,7 +7,9 @@ sparky.fournetwork.duckdns.org {
 
 	route {
 		import /etc/caddy/sparkyfitness/enrollment/*.caddy
-		respond /_owner/setup/* "This setup link is invalid. Use your current private link." 404
+		# The app service worker excludes /api from its navigation fallback.
+		respond /api/owner-setup/* "This setup link is invalid. Use your current private link." 404
+		respond /_owner/setup/* 404
 
 		# Owner enrollment, when installed, handles the exact permitted POST above.
 		respond /api/auth/sign-up* "Registration is restricted." 403

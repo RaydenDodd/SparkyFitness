@@ -32,7 +32,7 @@ case "${1:-}" in
     cat > "$temp" <<CADDY
 @owner_link {
 	method GET
-	path /_owner/setup/$token
+	path /api/owner-setup/$token
 }
 handle @owner_link {
 	route {
@@ -54,7 +54,7 @@ CADDY
     sudo install -m 0640 -o root -g caddy "$temp" "$enrollment"
     reload_proxy >&2
     set_signup false >&2
-    printf '%s/_owner/setup/%s\n' "$public_url" "$token"
+    printf '%s/api/owner-setup/%s\n' "$public_url" "$token"
     ;;
   close)
     sudo install -m 0640 -o root -g caddy /dev/null "$enrollment"
