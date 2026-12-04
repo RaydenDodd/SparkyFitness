@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+root=$PWD
+state="${XDG_STATE_HOME:-$HOME/.local/state}/sparkyfitness"
+env_file="${XDG_CONFIG_HOME:-$HOME/.config}/sparkyfitness/production.env"
+mkdir -p "$state"
+exec 9>"$state/lock"
+flock -n 9 || { echo "Another SparkyFitness operation is running." >&2; exit 1; }
+
+compose() {
+  docker compose --project-name sparkyfitness --env-file "$env_file" \
+    -f "$root/docker/docker-compose.prod.yml" -f "$root/deploy/raspberry-pi/compose.yml" "$@"
+}
+
+server=sparkyfitness-server
+db=sparkyfitness-db
+upload_dir=/app/SparkyFitnessServer/uploads
+
+deploy() {
+  compose config --quiet
+  compose pull --policy missing
+  compose up -d --wait --wait-timeout 240
+  git rev-parse HEAD > "$state/deployed-commit"
+}
+
+backup() (
+  test -s "$state/deployed-commit"
+  test -n "$(compose ps --status running -q "$server")"
+  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  mkdir -p "$state/backups"
+  staging="$(mktemp -d "$state/backups/.backup.XXXXXXXX")"
+  trap 'result=$?; compose start --wait "$server" >&2 || result=1; exit "$result"' EXIT
+  # Quiesce writers so the SQL dump and uploaded files are from the same point.
+  compose stop "$server" >&2
+  compose exec -T "$db" sh -ec \
+    'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$staging/database.dump"
+  compose exec -T "$db" pg_restore --list < "$staging/database.dump" > /dev/null
+  docker cp "$(compose ps -a -q "$server"):$upload_dir/." - > "$staging/uploads.tar"
+  tar -tf "$staging/uploads.tar" > /dev/null
+  cp "$env_file" "$staging/production.env"
+  cp "$state/deployed-commit" "$staging/commit"
+  mv -T "$staging" "$state/backups/$stamp"
+  echo "$state/backups/$stamp"
+)
+
+case "${1:-}" in
+  init)
+    mkdir -p "$(dirname -- "$env_file")"
+    (
+      set -o noclobber
+      {
+        echo "SPARKY_FITNESS_DB_PASSWORD=$(openssl rand -hex 32)"
+        echo "SPARKY_FITNESS_APP_DB_PASSWORD=$(openssl rand -hex 32)"
+        echo "SPARKY_FITNESS_API_ENCRYPTION_KEY=$(openssl rand -hex 32)"
+        echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)"
+        echo "SPARKY_FITNESS_FRONTEND_URL=https://10.192.80.1:3004"
+        echo "SPARKY_FITNESS_LOG_LEVEL=WARN"
+        echo "TZ=America/New_York"
+      } > "$env_file"
+    )
+    ;;
+  deploy)
+    deploy
+    ;;
+  status)
+    compose ps
+    curl -fsS http://127.0.0.1:13004/api/health/ready
+    ;;
+  backup)
+    backup
+    ;;
+  update)
+    test "$(git branch --show-current)" = main
+    test -z "$(git status --porcelain)"
+    git fetch origin main
+    git merge-base --is-ancestor HEAD origin/main
+    if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+      backup
+      git merge --ff-only origin/main
+    fi
+    deploy
+    ;;
+  restore)
+    archive="${2:?Usage: sparky restore /absolute/backup/directory --replace}"
+    test "${3:-}" = --replace
+    test -s "$archive/database.dump" && test -s "$archive/uploads.tar"
+    cmp -s "$archive/production.env" "$env_file" || {
+      echo "Restore the matching production.env first. See the runbook." >&2
+      exit 1
+    }
+    test "$(cat "$archive/commit")" = "$(git rev-parse HEAD)"
+    compose exec -T "$db" pg_restore --list < "$archive/database.dump" > /dev/null
+    tar -tf "$archive/uploads.tar" > /dev/null
+    compose stop "$server"
+    compose exec -T "$db" sh -ec \
+      'pg_restore --exit-on-error --clean --if-exists --create -U "$POSTGRES_USER" -d postgres' \
+      < "$archive/database.dump"
+    # Extract into the existing uploads root after removing files left by newer releases.
+    compose run --no-deps --rm -T --user 0:0 --entrypoint sh "$server" -ec \
+      'find "$1" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +; tar -xpf - -C "$1"' \
+      sh "$upload_dir" < "$archive/uploads.tar"
+    compose up -d --wait --wait-timeout 240
+    git rev-parse HEAD > "$state/deployed-commit"
+    ;;
+  *)
+    echo "Usage: sparky {init|deploy|status|backup|update|restore DIR --replace}" >&2
+    exit 2
+    ;;
+esac
