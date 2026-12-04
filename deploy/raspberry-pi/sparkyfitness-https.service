@@ -8,6 +8,7 @@ Type=notify
 DynamicUser=yes
 StateDirectory=sparkyfitness-https
 StateDirectoryMode=0700
+Environment=HOME=/var/lib/sparkyfitness-https
 Environment=XDG_DATA_HOME=/var/lib/sparkyfitness-https
 Environment=XDG_CONFIG_HOME=/var/lib/sparkyfitness-https
 ExecStart=/usr/bin/caddy run --config /etc/sparkyfitness/Caddyfile --adapter caddyfile

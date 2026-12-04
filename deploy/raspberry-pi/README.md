@@ -19,13 +19,15 @@ bash deploy/raspberry-pi/sparky deploy
 sudo install -Dm644 deploy/raspberry-pi/Caddyfile /etc/sparkyfitness/Caddyfile
 sudo install -m644 deploy/raspberry-pi/sparkyfitness-https.{socket,service} /etc/systemd/system/
 sudo systemctl daemon-reload
+sudo ufw allow in on wg0 from 10.192.80.0/24 to 10.192.80.1 port 3004 proto tcp comment 'SparkyFitness HTTPS over WireGuard'
 sudo systemctl enable --now sparkyfitness-https.socket
 sudo systemctl start sparkyfitness-https.service
 ```
 
 Use the private HTTPS URL `https://10.192.80.1:3004`. Export the public CA with
 `sudo cat /var/lib/sparkyfitness-https/caddy/pki/authorities/local/root.crt`.
-Transfer it over SSH and install it on devices you control. On iOS, install
+The UFW rule is needed on hosts with the Pi's default-deny inbound policy.
+Transfer the public CA over SSH and install it on devices you control. On iOS, install
 the downloaded profile under **Settings → General → VPN & Device Management**,
 then enable trust under **Settings → General → About → Certificate Trust
 Settings**. With WireGuard active, create your account in the web app before
