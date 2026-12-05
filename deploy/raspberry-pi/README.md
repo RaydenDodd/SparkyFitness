@@ -67,7 +67,26 @@ on a development machine with a reusable Buildx builder and
 `--platform linux/arm64`. Build with repo-root context and use
 `docker/Dockerfile.backend` or `docker/Dockerfile.frontend`. Publish the image
 with a commit tag and pin its digest in this overlay when promoting the code.
-The Pi reuses cached image layers and does not build during deployment.
+The Pi reuses cached image layers and serves application code built elsewhere.
+
+For a web-only build without a registry, run the frontend build on your
+development machine. Transfer its `dist/` directory to the Pi outside the
+checkout. Package those static files using the upstream frontend's pinned image
+as the base:
+
+```bash
+base_image='<upstream frontend image with digest from compose.yml>'
+asset_dir='<directory containing dist/>'
+image="sparkyfitness-frontend:$(git rev-parse --short HEAD)"
+docker buildx build --load --platform linux/arm64 \
+  --build-arg "BASE_IMAGE=$base_image" \
+  -f deploy/raspberry-pi/Dockerfile.frontend-assets -t "$image" "$asset_dir"
+```
+
+Set `SPARKY_FRONTEND_IMAGE` to that tag in the Pi's `production.env` and run
+`sparky deploy`. Set the previous tag back to roll back the frontend, or remove
+the override to use the upstream pin. Rebuild the custom image when changing
+its base release. This packaging step runs only a small image build on the Pi.
 
 ## Backup and rollback
 

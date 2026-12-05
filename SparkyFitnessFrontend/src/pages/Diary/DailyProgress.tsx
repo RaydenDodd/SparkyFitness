@@ -55,8 +55,15 @@ import { getAdaptiveTdeeForGoal } from '@/utils/adaptiveTdee';
 import { useNutrientGoalPreferences } from '@/hooks/Settings/useNutrientGoalPreferences';
 import { useHiddenWebTabs } from '@/hooks/Settings/useHiddenWebTabs';
 import { getCalorieBudget } from '@/utils/calorieBudget';
+import DailyMacroPie, { type MacroTotals } from './DailyMacroPie';
 
-const DailyProgress = ({ selectedDate }: { selectedDate: string }) => {
+const DailyProgress = ({
+  selectedDate,
+  macroTotals,
+}: {
+  selectedDate: string;
+  macroTotals?: MacroTotals;
+}) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const {
@@ -849,6 +856,7 @@ const DailyProgress = ({ selectedDate }: { selectedDate: string }) => {
               calorieCycling={summaryData?.calorieCycling}
             />
           </div>
+          {macroTotals && <DailyMacroPie totals={macroTotals} />}
         </div>
       </CardContent>
     </Card>

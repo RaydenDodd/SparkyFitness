@@ -437,7 +437,9 @@ const Diary = () => {
         key: 'energy',
         title: t('diary.dailyEnergyGoal', 'Daily Energy Goal'),
         icon: Flame,
-        render: () => <DailyProgress selectedDate={selectedDate} />,
+        render: () => (
+          <DailyProgress selectedDate={selectedDate} macroTotals={dayTotals} />
+        ),
       },
       {
         key: 'nutrition',

@@ -4176,6 +4176,11 @@
   },
   "diary": {
     "nutritionSummary": "Nutrition Summary",
+    "dailyMacroPie": {
+      "title": "Daily Macro Split",
+      "grams": "{{amount}} g",
+      "empty": "No macros logged for this day."
+    },
     "dailyEnergyGoal": "Daily Energy Goal",
     "waterIntake": "Water Intake",
     "caffeine": {
