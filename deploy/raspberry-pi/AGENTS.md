@@ -10,7 +10,9 @@ temporary owner enrollment credentials outside Git.
 Run `bash deploy/raspberry-pi/sparky status` for readiness, `backup` before
 upgrades, and `update` from the Pi's clean main checkout. See [the runbook](README.md)
 for installation, test builds, and rollback. Keep production on release pins and
-develop on dev. Run targeted checks in the component you touch. Store configs
+develop on dev. For frontend-only releases, use `deploy-frontend.ps1` on Windows
+to reuse or build the frontend and deploy only that container. Run targeted
+checks in the component you touch. Store configs
 with secrets, TLS keys, personal data, and backups outside the repository. Use
 only the SparkyFitness Compose project. Keep Caddy edits scoped to the
 SparkyFitness import and validate before reloading the shared service.

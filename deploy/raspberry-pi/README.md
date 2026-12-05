@@ -69,24 +69,31 @@ on a development machine with a reusable Buildx builder and
 with a commit tag and pin its digest in this overlay when promoting the code.
 The Pi reuses cached image layers and serves application code built elsewhere.
 
-For a web-only build without a registry, run the frontend build on your
-development machine. Transfer its `dist/` directory to the Pi outside the
-checkout. Package those static files using the upstream frontend's pinned image
-as the base:
+### Windows frontend builds
 
-```bash
-base_image='<upstream frontend image with digest from compose.yml>'
-asset_dir='<directory containing dist/>'
-image="sparkyfitness-frontend:$(git rev-parse --short HEAD)"
-docker buildx build --load --platform linux/arm64 \
-  --build-arg "BASE_IMAGE=$base_image" \
-  -f deploy/raspberry-pi/Dockerfile.frontend-assets -t "$image" "$asset_dir"
+Run from a clean Windows checkout. Install Node, the pnpm version in the root
+manifest, Windows OpenSSH, and tar. Publish the intended release commit to
+fork `main` before deploying.
+
+```powershell
+# Build only, or reuse the verified artifact:
+.\deploy\raspberry-pi\build-frontend.ps1
+# Build if needed, transfer, and deploy to raspberrypi5:
+.\deploy\raspberry-pi\deploy-frontend.ps1
+# Run a focused test before deploying:
+.\deploy\raspberry-pi\deploy-frontend.ps1 -TestPattern DailyMacroPie.test.tsx
 ```
 
-Set `SPARKY_FRONTEND_IMAGE` to that tag in the Pi's `production.env` and run
-`sparky deploy`. Set the previous tag back to roll back the frontend, or remove
-the override to use the upstream pin. Rebuild the custom image when changing
-its base release. This packaging step runs only a small image build on the Pi.
+Windows stores verified archives under `%LOCALAPPDATA%\SparkyFitness\frontend-builds`.
+Rerun after an interrupted upload or deploy to reuse the archive. Use
+`-Rebuild` to force a fresh local build. The Pi checks the archive digest and
+published commit, then layers the compiled files onto the pinned ARM64 image.
+It only replaces the frontend container, skips a healthy matching image, and
+restores the prior settings if the replacement fails its health checks.
+To revert a successful deployment, restore just the previous
+`SPARKY_FRONTEND_IMAGE` value from the settings path printed by the deploy and
+run `sparky deploy`. Keep backend and runtime-base changes on the release
+workflow above.
 
 ## Backup and rollback
 
