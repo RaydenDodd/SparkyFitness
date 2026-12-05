@@ -3,3 +3,4 @@ FROM ${BASE_IMAGE}
 
 RUN find /usr/share/nginx/html -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
 COPY dist/ /usr/share/nginx/html/
+RUN chmod -R a=rX,u+w /usr/share/nginx/html
