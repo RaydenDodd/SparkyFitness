@@ -4178,6 +4178,7 @@
     "nutritionSummary": "Nutrition Summary",
     "dailyMacroPie": {
       "title": "Daily Macro Split",
+      "carbs": "Carbs",
       "grams": "{{amount}} g",
       "empty": "No macros logged for this day."
     },
