@@ -464,24 +464,6 @@ const MainLayout: React.FC<MainLayoutProps> = ({
             <h1 className="text-xl sm:text-2xl font-bold text-foreground dark:text-slate-300">
               SparkyFitness
             </h1>
-            {!isMobile && (
-              <>
-                <GitHubStarCounter owner="CodeWithCJ" repo="SparkyFitness" />
-                {SHOW_SPONSOR_BUTTON && (
-                  <GitHubSponsorButton owner="CodeWithCJ" />
-                )}
-                <HeaderLinkPill
-                  href="https://codewithcj.github.io/SparkyFitness/"
-                  label={t('layout.docs', 'Docs')}
-                  icon={BookOpen}
-                />
-                <HeaderLinkPill
-                  href="https://weblate.sparkyfitness.com/engage/sparkyfitness/"
-                  label={t('layout.translate', 'Translate')}
-                  icon={Languages}
-                />
-              </>
-            )}
           </div>
           <div className="flex items-center gap-2">
             <ProfileSwitcher />
