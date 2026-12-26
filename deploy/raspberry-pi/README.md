@@ -45,6 +45,61 @@ their own credentials. Leave private AI URLs disabled for non-admin users.
 For MCP, point the client to `https://sparky.fournetwork.duckdns.org/mcp`
 and use a scoped SparkyFitness API key.
 
+## Planned Cloudflare Tunnel hostname
+
+The coordinator installs [fitness-tunnel.caddy](fitness-tunnel.caddy) as a
+separate Caddy site on `127.0.0.1:9080`. The tunnel must preserve the public
+`fitness.raydendodd.com` Host and use HTTP to Caddy. Keep the existing DuckDNS
+site intact. Bypass Cloudflare shared caching and interactive edge challenges
+for this hostname so SparkyFitness auth, iOS and MCP can work directly. Keep the
+origin listener and application port on loopback. Keep Cloudflare's
+`CF-Connecting-IP` enabled for app rate limiting. See
+[Tunnel origin settings](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/)
+and [Cloudflare visitor IP headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-connecting-ip).
+
+After the coordinator validates and reloads the new route, run these from
+`~/SparkyFitness` on the approved revision. The first command stages private
+settings and validates Compose. The second checks the local Caddy route and
+promotes the new canonical URL, with the old URL as an additional trusted
+origin. It recreates only the server and frontend from their existing images.
+
+```bash
+archive=$(bash deploy/raspberry-pi/hostname-cutover prepare)
+bash deploy/raspberry-pi/hostname-cutover activate "$archive"
+bash deploy/raspberry-pi/sparky status
+```
+
+Confirm from outside the LAN that the new hostname presents a valid public
+certificate, serves the web app and API readiness endpoint, returns 403 at
+`/api/auth/sign-up/email`, and returns 404 for both owner setup paths. Sign in
+with an existing account. Check the old web login and app API separately.
+When the new hostname becomes canonical, the old site's OAuth metadata points
+to the new issuer. OAuth clients bound to the old issuer may need reconnecting.
+Passkeys are tied to the domain. Confirm working password or recovery access
+before cutover and register a new passkey after signing in on the new site.
+Provider-registered callbacks for any enabled external integrations may also
+need to be added or changed with those providers.
+
+- **iOS**. In **Server Settings**, use **Add Server** with
+  `https://fitness.raydendodd.com`. Sign in, select it as the active server, and
+  check the diary and one Apple Health sync. Keep the old profile for rollback.
+  Check sync options on the new profile before enabling background sync.
+- **MCP**. Use `https://fitness.raydendodd.com/mcp`. Its unauthenticated request
+  should return 401, and `/.well-known/oauth-protected-resource/mcp` and
+  `/.well-known/oauth-authorization-server` should advertise the new hostname.
+  Reconnect OAuth clients and verify a read-only tool call. Keep the exact
+  client callback allowlist. For an API-key client, update the URL and verify the
+  existing scoped key against the new endpoint. Store keys outside Git.
+
+To roll back the app settings and OAuth issuer, use the same archive. Have the
+coordinator disable the new tunnel hostname if necessary. Use the existing
+DuckDNS URL in clients and keep the archive private.
+
+```bash
+bash deploy/raspberry-pi/hostname-cutover rollback "$archive"
+bash deploy/raspberry-pi/sparky status
+```
+
 ## Updates and customization
 
 ```bash

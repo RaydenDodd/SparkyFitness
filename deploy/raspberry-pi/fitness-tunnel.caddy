@@ -1,0 +1,21 @@
+http://fitness.raydendodd.com:9080 {
+	bind 127.0.0.1
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	route {
+		respond /api/owner-setup* 404
+		respond /_owner/setup* 404
+		respond /api/auth/sign-up* "Registration is restricted." 403
+		reverse_proxy 127.0.0.1:13004 {
+			header_up Host {http.request.host}
+			header_up X-Forwarded-Proto https
+			# This listener is private to the local Cloudflare connector.
+			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+		}
+	}
+}

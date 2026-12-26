@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+state="${XDG_STATE_HOME:-$HOME/.local/state}/sparkyfitness"
+env_file="${XDG_CONFIG_HOME:-$HOME/.config}/sparkyfitness/production.env"
+old=https://sparky.fournetwork.duckdns.org
+new=https://fitness.raydendodd.com
+mkdir -p "$state"
+exec 9>"$state/lock"
+flock -n 9 || { echo "Another SparkyFitness operation is running." >&2; exit 1; }
+
+compose() {
+  local settings=$1
+  shift
+  docker compose --project-name sparkyfitness --env-file "$settings" \
+    -f docker/docker-compose.prod.yml -f deploy/raspberry-pi/compose.yml "$@"
+}
+
+apply() {
+  local candidate=$1 temporary
+  temporary=$(mktemp "${env_file}.XXXXXXXX") || return
+  install -m 0600 "$candidate" "$temporary" || return
+  mv -T "$temporary" "$env_file" || return
+  compose "$env_file" up -d --no-deps --no-build --pull never --wait --wait-timeout 180 \
+    sparkyfitness-server sparkyfitness-frontend || return
+  curl -fsS --max-time 10 http://127.0.0.1:13004/api/health/ready >/dev/null
+}
+
+edge_status() {
+  curl --noproxy '*' --resolve fitness.raydendodd.com:9080:127.0.0.1 \
+    -sS --max-time 10 -o /dev/null -w '%{http_code}' "http://fitness.raydendodd.com:9080$1"
+}
+
+check_issuer() {
+  curl -fsS --max-time 10 http://127.0.0.1:13004/.well-known/oauth-authorization-server |
+    python3 -c 'import json, sys; sys.exit(json.load(sys.stdin).get("issuer") != sys.argv[1])' "$1/api/auth"
+}
+
+case "${1:-}" in
+  prepare)
+    archive=$(mktemp -d "$state/hostname-cutover.XXXXXXXX")
+    install -m 0600 "$env_file" "$archive/before.env"
+    # Only the project's loopback frontend uses this template. Both Caddy routes
+    # control the forwarded scheme. Direct probes fall back to Nginx's scheme.
+    {
+      cat <<'NGINX'
+map $http_x_forwarded_proto $sparky_client_scheme {
+  default $scheme;
+  https https;
+}
+NGINX
+      sed 's/proxy_set_header X-Forwarded-Proto \$scheme;/proxy_set_header X-Forwarded-Proto $sparky_client_scheme;/' docker/nginx.conf
+    } > "$archive/nginx.conf"
+    chmod 0644 "$archive/nginx.conf"
+    awk -v old="$old" -v new="$new" -v template="$archive/nginx.conf" '
+      /^BETTER_AUTH_URL=/ { print "Remove the BETTER_AUTH_URL override before staging." > "/dev/stderr"; exit 1 }
+      /^SPARKY_FITNESS_FRONTEND_URL=/ {
+        if ($0 != "SPARKY_FITNESS_FRONTEND_URL=" old) exit 1
+        print "SPARKY_FITNESS_FRONTEND_URL=" new
+        url = 1
+        next
+      }
+      /^SPARKY_FITNESS_EXTRA_TRUSTED_ORIGINS=/ {
+        extras = substr($0, index($0, "=") + 1)
+        next
+      }
+      /^SPARKY_PI_NGINX_TEMPLATE=/ { exit 1 }
+      /^SPARKY_FITNESS_DISABLE_SIGNUP=true$/ { closed = 1 }
+      { print }
+      END {
+        if (!url || !closed || extras ~ /["\047[:space:]]/) exit 1
+        if (!index("," extras ",", "," old ",")) extras = extras ? extras "," old : old
+        print "SPARKY_FITNESS_EXTRA_TRUSTED_ORIGINS=" extras
+        print "SPARKY_PI_NGINX_TEMPLATE=" template
+      }
+    ' "$archive/before.env" > "$archive/after.env"
+    compose "$archive/after.env" config --quiet
+    printf '%s\n' "$archive"
+    ;;
+  activate|rollback)
+    archive=${2:?Provide the archive path printed by prepare.}
+    test -s "$archive/before.env" && test -s "$archive/after.env"
+    if [ "$1" = activate ]; then
+      cmp -s "$env_file" "$archive/before.env" || { echo "Production settings changed. Prepare a new archive." >&2; exit 1; }
+      test "$(edge_status /api/health/ready)" = 200
+      test "$(edge_status /api/auth/sign-up/email)" = 403
+      test "$(edge_status /api/owner-setup/cutover-probe)" = 404
+      compose "$archive/after.env" config --quiet
+      if ! apply "$archive/after.env" || ! check_issuer "$new"; then
+        apply "$archive/before.env"
+        check_issuer "$old"
+        echo "Cutover failed. Restored previous SparkyFitness settings." >&2
+        exit 1
+      fi
+    else
+      cmp -s "$env_file" "$archive/after.env" || { echo "Production settings changed. Review the archive before restoring." >&2; exit 1; }
+      compose "$archive/before.env" config --quiet
+      apply "$archive/before.env"
+      check_issuer "$old"
+    fi
+    ;;
+  *)
+    echo "Usage: hostname-cutover prepare | activate ARCHIVE | rollback ARCHIVE" >&2
+    exit 2
+    ;;
+esac
